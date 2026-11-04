@@ -44,9 +44,9 @@ export const dict = {
     none: 'まだありません。',
     del: '削除',
     delQ: 'この履歴を削除しますか？',
-    honest: '小さなAIなので、ときどき間違えたり、意味が少し変わったりします。大事な書類は必ず元の文章も確認してください。',
+    honest: 'AIなので、ときどき間違えたり、意味が少し変わったりします。大事な書類は必ず元の文章も確認してください。',
     foot: '無料・広告なし・ログイン不要・APIキー不要。インターネットが必要です：文章は無料のオンラインAI（Pollinations）に送られて書きかえられます。写真の文字読み取りはこの端末の中で行います。',
-    credit: 'AI: Qwen2.5 Instruct（Apache-2.0）／transformers.js ／ 文字認識: Tesseract.js（Apache-2.0）',
+    credit: 'AI: Pollinations（無料のオンラインAI） ／ 文字認識: Tesseract.js（Apache-2.0）',
   },
   en: {
     app: 'Make It Clear',
@@ -91,9 +91,9 @@ export const dict = {
     none: 'Nothing here yet.',
     del: 'Delete',
     delQ: 'Delete this entry?',
-    honest: 'This is a small AI, so it sometimes makes mistakes or shifts the meaning a little. For important papers, always check the original too.',
+    honest: 'AI sometimes makes mistakes or shifts the meaning a little. For important papers, always check the original too.',
     foot: 'Free, no ads, no login, no API keys. Needs internet: your text is sent to a free online AI (Pollinations) to be rewritten. Reading text from photos happens on this device.',
-    credit: 'AI: Qwen2.5 Instruct (Apache-2.0) via transformers.js · Text recognition: Tesseract.js (Apache-2.0)',
+    credit: 'AI: Pollinations (free online AI) · Text recognition: Tesseract.js (Apache-2.0)',
   },
 }
 export type Dict = (typeof dict)['ja']
