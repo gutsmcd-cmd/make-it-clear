@@ -246,7 +246,7 @@ function render() {
         h('button', { testid: 'share', onclick: async () => { if (navigator.share) { try { await navigator.share({ text: S.output }) } catch { /* cancelled */ } } else { try { await navigator.clipboard.writeText(S.output); toast(t.copied) } catch { /* */ } } } }, t.share),
         h('button', { testid: 'again', onclick: () => { S.input = S.output; S.output = ''; S.meta = ''; render() } }, t.useAsInput))),
     h('p', { className: 'honest' }, t.honest),
-    h('div', { className: 'row' }, h('span', { className: 'small' }, t.engineLabel), engines),
+    h('span', { hidden: true }, engines),
     ...(!S.gpu && !isMock ? [h('p', { className: 'small' }, t.betterNeedsGpu)] : []),
     h('h2', {}, t.history), h('div', { className: 'hist', testid: 'history' }),
     h('p', { className: 'foot' }, t.foot), h('p', { className: 'foot' }, t.credit))

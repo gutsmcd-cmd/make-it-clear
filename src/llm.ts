@@ -1,78 +1,25 @@
-// On-device small instruct model (transformers.js; WebGPU with WASM fallback), downloaded once and cached.
-// Same model ids/dtypes as まとめ屋 (u74-summarize) so the cached files are shared on the github.io origin.
+// Online AI (free Pollinations text API, no key). Needs internet.
 export type Msg = { role: 'system' | 'user' | 'assistant'; content: string }
 export type Engine = 'small' | 'better'
 
 export const MODELS = {
-  small: { id: 'onnx-community/Qwen2.5-0.5B-Instruct', gpuDtype: 'q4f16', cpuDtype: 'q8', gpuMB: 483, cpuMB: 512 },
-  better: { id: 'onnx-community/Qwen2.5-1.5B-Instruct', gpuDtype: 'q4f16', cpuDtype: 'q4f16', gpuMB: 1222, cpuMB: 1222 },
+  small: { id: 'openai-fast', gpuDtype: '', cpuDtype: '', gpuMB: 0, cpuMB: 0 },
+  better: { id: 'openai', gpuDtype: '', cpuDtype: '', gpuMB: 0, cpuMB: 0 },
 } as const
 
 export const isMock = new URLSearchParams(location.search).has('mock')
+export async function hasWebGPU(): Promise<boolean> { return true }
 
-export async function hasWebGPU(): Promise<boolean> {
-  try {
-    const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
-    return !!gpu && !!(await gpu.requestAdapter())
-  } catch { return false }
-}
-
-let worker: Worker | null = null
-let seq = 0
-const waits = new Map<number, { onToken?: (t: string) => void; resolve: (s: string) => void; reject: (e: Error) => void }>()
-let loadP: Promise<void> | null = null
-let loadKey = ''
 let mockStop = false
+let ctl: AbortController | null = null
 
-function getWorker(): Worker {
-  if (worker) return worker
-  worker = new Worker(new URL('./llm.worker.ts', import.meta.url), { type: 'module' })
-  worker.onmessage = (e) => {
-    const d = e.data
-    const w = d.id != null ? waits.get(d.id) : undefined
-    if (d.type === 'token') w?.onToken?.(d.text)
-    else if (d.type === 'done') { w?.resolve(d.text); waits.delete(d.id) }
-    else if (d.type === 'error' && w) { w.reject(new Error(d.message)); waits.delete(d.id) }
-  }
-  return worker
+export interface LoadInfo { device: 'online' | 'mock'; sizeMB: number }
+export async function loadModel(_e: Engine, onProgress: (frac: number, loadedMB: number, totalMB: number) => void): Promise<LoadInfo> {
+  onProgress(1, 0, 0)
+  return { device: isMock ? 'mock' : 'online', sizeMB: 0 }
 }
 
-export interface LoadInfo { device: 'webgpu' | 'wasm' | 'mock'; sizeMB: number }
-
-export async function loadModel(engine: Engine, onProgress: (frac: number, loadedMB: number, totalMB: number) => void): Promise<LoadInfo> {
-  if (isMock) { onProgress(1, 1, 1); return { device: 'mock', sizeMB: 0 } }
-  const gpu = await hasWebGPU()
-  const spec = MODELS[engine]
-  const device = gpu ? 'webgpu' : 'wasm'
-  const dtype = gpu ? spec.gpuDtype : spec.cpuDtype
-  const key = `${spec.id}|${device}|${dtype}`
-  const info: LoadInfo = { device, sizeMB: gpu ? spec.gpuMB : spec.cpuMB }
-  if (loadP && loadKey === key) { await loadP; return info }
-  loadKey = key
-  const w = getWorker()
-  loadP = new Promise<void>((resolve, reject) => {
-    const h = (e: MessageEvent) => {
-      const d = e.data
-      if (d.type === 'progress' && d.total) onProgress(d.loaded / d.total, d.loaded / 1e6, d.total / 1e6)
-      else if (d.type === 'ready') { w.removeEventListener('message', h); resolve() }
-      else if (d.type === 'error' && d.id == null) { w.removeEventListener('message', h); loadP = null; reject(new Error(d.message)) }
-    }
-    w.addEventListener('message', h)
-    w.postMessage({ type: 'load', model: spec.id, device, dtype })
-  })
-  await loadP
-  return info
-}
-
-/** Stop the current answer. While the model is still downloading/loading we have to throw the worker away. */
-export function cancel(loading: boolean) {
-  mockStop = true
-  if (!worker) return
-  if (loading) {
-    worker.terminate(); worker = null; loadP = null; loadKey = ''
-    waits.forEach(w => w.reject(new Error('stopped'))); waits.clear()
-  } else worker.postMessage({ type: 'stop' })
-}
+export function cancel(_loading: boolean) { mockStop = true; ctl?.abort() }
 
 // Deterministic fake for automated tests (?mock): streams slowly so cancel can be tested.
 async function mock(messages: Msg[], onToken?: (t: string) => void): Promise<string> {
@@ -91,11 +38,32 @@ async function mock(messages: Msg[], onToken?: (t: string) => void): Promise<str
 }
 
 export async function generate(engine: Engine, messages: Msg[], maxNewTokens: number, onToken?: (t: string) => void): Promise<string> {
-  void engine
   if (isMock) return mock(messages, onToken)
-  const id = ++seq
-  return new Promise((resolve, reject) => {
-    waits.set(id, { onToken, resolve, reject })
-    getWorker().postMessage({ type: 'generate', id, messages, maxNewTokens })
-  })
+  if (!navigator.onLine) throw new Error('offline')
+  const tries: [string, string][] = [
+    ['https://text.pollinations.ai/openai', 'openai'],
+    ['https://gen.pollinations.ai/v1/chat/completions', 'openai-fast'],
+    ['https://text.pollinations.ai/openai', 'openai'],
+  ]
+  void engine; void maxNewTokens
+  let last: unknown
+  for (const [url, model] of tries) {
+    ctl = new AbortController()
+    const c = ctl; const tid = setTimeout(() => c.abort(), 90000)
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: c.signal,
+        body: JSON.stringify({ model, messages, temperature: 0.2, seed: Math.floor(Math.random() * 1e9) }) })
+      if (!r.ok) throw new Error('HTTP ' + r.status)
+      const j = await r.json()
+      let txt: string = (j.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+      if (!txt) throw new Error('empty')
+      onToken?.(txt)
+      return txt
+    } catch (e) {
+      last = e
+      if (c.signal.aborted && mockStop) throw e
+      await new Promise(res => setTimeout(res, 2000))
+    } finally { clearTimeout(tid) }
+  }
+  throw last
 }
