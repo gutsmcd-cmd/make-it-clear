@@ -12,7 +12,7 @@ void db.askPersist()
 interface Entry { id: string; created: number; mode: Mode; input: string; output: string; ms: number; device: string }
 
 const S = {
-  lang: 'ja' as Lang,
+  lang: 'en' as Lang,
   mode: 'simple' as Mode,
   engine: 'small' as Engine,
   gpu: false,
@@ -256,7 +256,7 @@ function render() {
 }
 
 async function init() {
-  S.lang = (await db.get<Lang>('kv', 'lang')) ?? (navigator.language.startsWith('ja') ? 'ja' : 'ja')
+  S.lang = (await db.get<Lang>('kv', 'lang')) ?? ('en')
   S.mode = (await db.get<Mode>('kv', 'mode')) ?? 'simple'
   S.gpu = await hasWebGPU()
   const e = await db.get<Engine>('kv', 'engine')
