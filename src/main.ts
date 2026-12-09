@@ -162,6 +162,7 @@ async function go() {
   } catch (e) {
     S.loading = false
     if (S.stop || /stopped/.test(String(e))) S.meta = t.stopped
+    else if (/offline|Failed to fetch|NetworkError/i.test(String((e as Error).message ?? e)) || !navigator.onLine) S.meta = t.noNet
     else { console.warn(e); S.meta = t.fail + ' (' + String((e as Error).message ?? e).slice(0, 120) + ')' }
   } finally {
     S.busy = false
@@ -177,7 +178,7 @@ function paintRun() {
   if (goB) (goB as HTMLButtonElement).disabled = S.busy
   if (stopB) stopB.hidden = !S.busy
   if (meta) meta.textContent = S.meta
-  if (res) res.hidden = !S.busy && !S.output
+  if (res) res.hidden = !S.busy && !S.output && !S.meta
   const acts = $('actions')
   if (acts) acts.hidden = S.busy || !S.output
   void t

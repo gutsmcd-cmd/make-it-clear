@@ -1,7 +1,7 @@
 {
   "name": "wakariyasuku",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "わかりやすく / Make It Clear: rewrite hard text in plain words with an on-device AI.",
   "license": "MIT",
